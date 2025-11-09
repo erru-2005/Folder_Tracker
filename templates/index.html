@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>File Explorer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            overflow: hidden;
+            display: flex;
+            height: calc(100vh - 40px);
+        }
+
+        .sidebar {
+            width: 350px;
+            background: #2c3e50;
+            color: white;
+            overflow-y: auto;
+            padding: 20px;
+            border-right: 2px solid #34495e;
+        }
+
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .header {
+            background: #34495e;
+            color: white;
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header h1 {
+            font-size: 24px;
+        }
+
+        .editor-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+            overflow: hidden;
+        }
+
+        .editor-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #ecf0f1;
+        }
+
+        .editor-header h2 {
+            color: #2c3e50;
+            font-size: 20px;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+        }
+
+        button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+
+        .btn-primary {
+            background: #3498db;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #2980b9;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(52, 152, 219, 0.3);
+        }
+
+        .btn-danger {
+            background: #e74c3c;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #c0392b;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(231, 76, 60, 0.3);
+        }
+
+        .btn-success {
+            background: #27ae60;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #229954;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(39, 174, 96, 0.3);
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        textarea {
+            flex: 1;
+            width: 100%;
+            padding: 15px;
+            border: 2px solid #bdc3c7;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            resize: none;
+            outline: none;
+            transition: border-color 0.3s;
+        }
+
+        textarea:focus {
+            border-color: #3498db;
+        }
+
+        .file-tree {
+            list-style: none;
+        }
+
+        .file-tree-item {
+            margin: 5px 0;
+            cursor: pointer;
+            padding: 8px 12px;
+            border-radius: 6px;
+            transition: background 0.2s;
+            user-select: none;
+        }
+
+        .file-tree-item:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .file-tree-item.active {
+            background: #3498db;
+        }
+
+        .folder-icon::before {
+            content: '📁 ';
+            margin-right: 5px;
+        }
+
+        .file-icon::before {
+            content: '📄 ';
+            margin-right: 5px;
+        }
+
+        .folder-expanded::before {
+            content: '📂 ';
+        }
+
+        .loading {
+            color: #95a5a6;
+            font-style: italic;
+            padding: 8px 12px;
+        }
+
+        .empty-state {
+            text-align: center;
+            color: #95a5a6;
+            padding: 40px 20px;
+        }
+
+        .empty-state-icon {
+            font-size: 64px;
+            margin-bottom: 20px;
+        }
+
+        .status-message {
+            padding: 10px 15px;
+            margin: 10px 0;
+            border-radius: 6px;
+            font-size: 14px;
+            display: none;
+        }
+
+        .status-success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .status-error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .status-info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+
+        .status-message.show {
+            display: block;
+        }
+
+        .path-display {
+            color: #7f8c8d;
+            font-size: 12px;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Sidebar: File Tree -->
+        <div class="sidebar">
+            <h2 style="margin-bottom: 20px; color: #ecf0f1;">📂 File Explorer</h2>
+            <div id="fileTree" class="file-tree">
+                <div class="loading">Loading root directory...</div>
+            </div>
+        </div>
+
+        <!-- Main Content: Editor -->
+        <div class="main-content">
+            <div class="header">
+                <h1>File Editor</h1>
+                <div class="button-group">
+                    <button class="btn-danger" onclick="restartServer()">🔄 Restart Server</button>
+                </div>
+            </div>
+
+            <div class="editor-container">
+                <div class="editor-header">
+                    <div>
+                        <h2 id="fileName">No file selected</h2>
+                        <div class="path-display" id="filePath"></div>
+                    </div>
+                    <div class="button-group">
+                        <button class="btn-success" id="saveBtn" onclick="saveFile()" disabled>💾 Save</button>
+                    </div>
+                </div>
+
+                <div id="statusMessage" class="status-message"></div>
+
+                <textarea id="fileContent" placeholder="Select a file from the tree to view and edit its contents..." disabled></textarea>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Configuration
+        const AUTH_TOKEN = 'your-secret-token-here-change-in-production'; // Must match backend token
+        const API_BASE = '/api';
+
+        // State
+        let currentFile = null;
+        let treeData = {}; // Store loaded folder contents: { path: { folders: [], files: [] } }
+        let expandedFolders = new Set(['']); // Track expanded folders (start with root)
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            loadDirectory('').then(() => {
+                renderFileTree();
+            });
+        });
+
+        // ====================================================================
+        // API Functions
+        // ====================================================================
+
+        async function apiRequest(endpoint, options = {}) {
+            const url = `${API_BASE}${endpoint}${endpoint.includes('?') ? '&' : '?'}token=${AUTH_TOKEN}`;
+            
+            const defaultOptions = {
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-Auth-Token': AUTH_TOKEN
+                }
+            };
+
+            const mergedOptions = {
+                ...defaultOptions,
+                ...options,
+                headers: {
+                    ...defaultOptions.headers,
+                    ...(options.headers || {})
+                }
+            };
+
+            try {
+                const response = await fetch(url, mergedOptions);
+                const data = await response.json();
+                
+                if (!response.ok) {
+                    throw new Error(data.error || `HTTP ${response.status}`);
+                }
+                
+                return data;
+            } catch (error) {
+                console.error('API Error:', error);
+                showStatus(`Error: ${error.message}`, 'error');
+                throw error;
+            }
+        }
+
+        async function loadDirectory(path) {
+            // If already loaded, don't reload
+            if (treeData[path]) {
+                return treeData[path];
+            }
+
+            try {
+                const data = await apiRequest(`/list?path=${encodeURIComponent(path)}`);
+                treeData[path] = {
+                    folders: data.folders || [],
+                    files: data.files || []
+                };
+                return treeData[path];
+            } catch (error) {
+                treeData[path] = { folders: [], files: [] };
+                return treeData[path];
+            }
+        }
+
+        async function loadFile(path) {
+            try {
+                const data = await apiRequest(`/read?path=${encodeURIComponent(path)}`);
+                currentFile = path;
+                
+                document.getElementById('fileContent').value = data.content;
+                document.getElementById('fileContent').disabled = false;
+                document.getElementById('saveBtn').disabled = false;
+                
+                const fileName = path.split('/').pop() || path || 'root';
+                document.getElementById('fileName').textContent = fileName;
+                document.getElementById('filePath').textContent = `Path: ${path || '/'}`;
+                
+                // Update active state in tree
+                renderFileTree();
+                
+                showStatus('File loaded successfully', 'success');
+            } catch (error) {
+                showStatus(`Failed to load file: ${error.message}`, 'error');
+            }
+        }
+
+        async function saveFile() {
+            if (!currentFile) {
+                showStatus('No file selected', 'error');
+                return;
+            }
+
+            const content = document.getElementById('fileContent').value;
+            
+            try {
+                await apiRequest('/save', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        path: currentFile,
+                        content: content
+                    })
+                });
+                
+                showStatus('File saved successfully!', 'success');
+            } catch (error) {
+                showStatus(`Failed to save file: ${error.message}`, 'error');
+            }
+        }
+
+        async function restartServer() {
+            if (!confirm('Are you sure you want to restart the server? This will disconnect you.')) {
+                return;
+            }
+
+            try {
+                const data = await apiRequest('/restart', {
+                    method: 'POST'
+                });
+                
+                showStatus(data.message || 'Server restarting...', 'info');
+                
+                // Wait a bit then show message
+                setTimeout(() => {
+                    alert('Server is restarting. Please wait a moment and refresh the page.');
+                }, 1000);
+            } catch (error) {
+                showStatus(`Failed to restart: ${error.message}`, 'error');
+            }
+        }
+
+        // ====================================================================
+        // UI Functions
+        // ====================================================================
+
+        async function renderFileTree() {
+            const treeContainer = document.getElementById('fileTree');
+            treeContainer.innerHTML = '';
+
+            // Render tree recursively starting from root
+            await renderTreeItem('', treeContainer, 0);
+        }
+
+        async function renderTreeItem(path, container, depth) {
+            // Load directory if not already loaded
+            const data = await loadDirectory(path);
+            
+            // Create root item if at root level
+            if (path === '') {
+                const rootItem = document.createElement('div');
+                rootItem.className = 'file-tree-item folder-icon' + (currentFile === null ? ' active' : '');
+                rootItem.style.paddingLeft = `${depth * 20 + 12}px`;
+                rootItem.textContent = '📁 root';
+                rootItem.onclick = (e) => {
+                    e.stopPropagation();
+                    toggleFolder('');
+                };
+                container.appendChild(rootItem);
+            }
+
+            // Only render children if folder is expanded
+            if (!expandedFolders.has(path) && path !== '') {
+                return;
+            }
+
+            // Render folders
+            for (const folder of data.folders) {
+                const folderPath = path ? `${path}/${folder}` : folder;
+                const isExpanded = expandedFolders.has(folderPath);
+                
+                const folderItem = document.createElement('div');
+                folderItem.className = `file-tree-item ${isExpanded ? 'folder-expanded' : 'folder-icon'}`;
+                folderItem.style.paddingLeft = `${(depth + 1) * 20 + 12}px`;
+                folderItem.textContent = folder;
+                folderItem.onclick = async (e) => {
+                    e.stopPropagation();
+                    await toggleFolder(folderPath);
+                };
+                container.appendChild(folderItem);
+
+                // Render children if expanded
+                if (isExpanded) {
+                    await renderTreeItem(folderPath, container, depth + 1);
+                }
+            }
+
+            // Render files
+            for (const file of data.files) {
+                const filePath = path ? `${path}/${file}` : file;
+                const isActive = currentFile === filePath;
+                
+                const fileItem = document.createElement('div');
+                fileItem.className = `file-tree-item file-icon${isActive ? ' active' : ''}`;
+                fileItem.style.paddingLeft = `${(depth + 1) * 20 + 12}px`;
+                fileItem.textContent = file;
+                fileItem.onclick = (e) => {
+                    e.stopPropagation();
+                    selectFile(filePath);
+                };
+                container.appendChild(fileItem);
+            }
+        }
+
+        async function toggleFolder(folderPath) {
+            if (expandedFolders.has(folderPath)) {
+                expandedFolders.delete(folderPath);
+            } else {
+                expandedFolders.add(folderPath);
+                // Load directory contents if not already loaded
+                await loadDirectory(folderPath);
+            }
+            // Re-render tree
+            await renderFileTree();
+        }
+
+        function selectFile(filePath) {
+            currentFile = filePath;
+            loadFile(filePath);
+        }
+
+        function showStatus(message, type = 'info') {
+            const statusEl = document.getElementById('statusMessage');
+            statusEl.textContent = message;
+            statusEl.className = `status-message status-${type} show`;
+            
+            // Auto-hide after 5 seconds
+            setTimeout(() => {
+                statusEl.classList.remove('show');
+            }, 5000);
+        }
+    </script>
+</body>
+</html>
+
